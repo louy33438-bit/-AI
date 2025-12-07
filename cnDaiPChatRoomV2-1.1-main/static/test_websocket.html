@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebSocket测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 20px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+        button {
+            margin: 5px;
+            padding: 10px 20px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        #logs {
+            margin-top: 20px;
+            padding: 10px;
+            background-color: #f0f0f0;
+            border-radius: 5px;
+            height: 200px;
+            overflow-y: scroll;
+        }
+        .error {
+            color: red;
+        }
+        .success {
+            color: green;
+        }
+    </style>
+</head>
+<body>
+    <h1>WebSocket测试页面</h1>
+    <p>用于测试聊天室的连接和昵称管理功能</p>
+
+    <div class="test-section">
+        <h3>测试1：正常连接</h3>
+        <input type="text" id="nickname1" value="TestUser1" placeholder="输入昵称">
+        <button onclick="connect1()">连接</button>
+        <button onclick="disconnect1()">断开</button>
+        <div id="status1"></div>
+    </div>
+
+    <div class="test-section">
+        <h3>测试2：重复昵称</h3>
+        <input type="text" id="nickname2" value="TestUser1" placeholder="输入昵称">
+        <button onclick="connect2()">连接</button>
+        <button onclick="disconnect2()">断开</button>
+        <div id="status2"></div>
+    </div>
+
+    <div class="test-section">
+        <h3>测试3：连接关闭后重新连接</h3>
+        <input type="text" id="nickname3" value="ReuseTest" placeholder="输入昵称">
+        <button onclick="connect3()">第一次连接</button>
+        <button onclick="disconnect3()">断开连接</button>
+        <button onclick="reconnect3()">重新连接</button>
+        <div id="status3"></div>
+    </div>
+
+    <div id="logs"></div>
+
+    <script>
+        let ws1 = null;
+        let ws2 = null;
+        let ws3 = null;
+
+        function log(message, type = 'info') {
+            const logs = document.getElementById('logs');
+            const div = document.createElement('div');
+            div.className = type;
+            div.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            logs.appendChild(div);
+            logs.scrollTop = logs.scrollHeight;
+        }
+
+        function updateStatus(elementId, message, type = 'info') {
+            const status = document.getElementById(elementId);
+            status.className = type;
+            status.textContent = message;
+            log(message, type);
+        }
+
+        function connect1() {
+            const nickname = document.getElementById('nickname1').value;
+            const url = `ws://localhost:8000/ws?nickname=${encodeURIComponent(nickname)}`;
+            
+            try {
+                ws1 = new WebSocket(url);
+                
+                ws1.onopen = () => {
+                    updateStatus('status1', `成功连接服务器，昵称：${nickname}`, 'success');
+                };
+                
+                ws1.onclose = (event) => {
+                    updateStatus('status1', `连接关闭，代码：${event.code}，原因：${event.reason}`, 'error');
+                };
+                
+                ws1.onerror = (error) => {
+                    updateStatus('status1', `连接错误：${error.message}`, 'error');
+                };
+                
+                ws1.onmessage = (event) => {
+                    const data = JSON.parse(event.data);
+                    if (data.type === 'user_join') {
+                        log(`用户 ${data.nickname} 加入聊天室`, 'success');
+                    } else if (data.type === 'user_leave') {
+                        log(`用户 ${data.nickname} 离开聊天室`, 'info');
+                    }
+                };
+            } catch (error) {
+                updateStatus('status1', `连接失败：${error.message}`, 'error');
+            }
+        }
+
+        function disconnect1() {
+            if (ws1 && ws1.readyState === WebSocket.OPEN) {
+                ws1.close();
+            }
+        }
+
+        function connect2() {
+            const nickname = document.getElementById('nickname2').value;
+            const url = `ws://localhost:8000/ws?nickname=${encodeURIComponent(nickname)}`;
+            
+            try {
+                ws2 = new WebSocket(url);
+                
+                ws2.onopen = () => {
+                    updateStatus('status2', `成功连接服务器，昵称：${nickname}`, 'error');
+                };
+                
+                ws2.onclose = (event) => {
+                    updateStatus('status2', `连接关闭，代码：${event.code}，原因：${event.reason}`, 'success');
+                };
+                
+                ws2.onerror = (error) => {
+                    updateStatus('status2', `连接错误：${error.message}`, 'info');
+                };
+            } catch (error) {
+                updateStatus('status2', `连接失败：${error.message}`, 'info');
+            }
+        }
+
+        function disconnect2() {
+            if (ws2 && ws2.readyState === WebSocket.OPEN) {
+                ws2.close();
+            }
+        }
+
+        function connect3() {
+            const nickname = document.getElementById('nickname3').value;
+            const url = `ws://localhost:8000/ws?nickname=${encodeURIComponent(nickname)}`;
+            
+            try {
+                ws3 = new WebSocket(url);
+                
+                ws3.onopen = () => {
+                    updateStatus('status3', `第一次成功连接服务器，昵称：${nickname}`, 'success');
+                };
+                
+                ws3.onclose = (event) => {
+                    updateStatus('status3', `连接关闭，代码：${event.code}，原因：${event.reason}`, 'info');
+                };
+                
+                ws3.onerror = (error) => {
+                    updateStatus('status3', `连接错误：${error.message}`, 'error');
+                };
+            } catch (error) {
+                updateStatus('status3', `连接失败：${error.message}`, 'error');
+            }
+        }
+
+        function disconnect3() {
+            if (ws3 && ws3.readyState === WebSocket.OPEN) {
+                ws3.close();
+            }
+        }
+
+        function reconnect3() {
+            const nickname = document.getElementById('nickname3').value;
+            const url = `ws://localhost:8000/ws?nickname=${encodeURIComponent(nickname)}`;
+            
+            try {
+                ws3 = new WebSocket(url);
+                
+                ws3.onopen = () => {
+                    updateStatus('status3', `重新成功连接服务器，昵称：${nickname}`, 'success');
+                };
+                
+                ws3.onclose = (event) => {
+                    updateStatus('status3', `连接关闭，代码：${event.code}，原因：${event.reason}`, 'info');
+                };
+                
+                ws3.onerror = (error) => {
+                    updateStatus('status3', `连接错误：${error.message}`, 'error');
+                };
+            } catch (error) {
+                updateStatus('status3', `连接失败：${error.message}`, 'error');
+            }
+        }
+    </script>
+</body>
+</html>
